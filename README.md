@@ -1,38 +1,15 @@
-# MicroEmpleo
-Portal web estático del MVP Concierge de Customer Development (UPAO, Trujillo).
-## Uso
-Abrir index.html en un navegador. No requiere dependencias, credenciales ni servidor de aplicación.
+# MicroEmpleo 3.0 — portal web nativo
+Piloto académico Customer Development, UPAO, Trujillo.
 ## Arquitectura
-Navegador → formularios Tally → revisión operativa del equipo → coordinación por WhatsApp → registro y métricas en Google Sheets. El portal no implementa una base de datos, autenticación, asignación automática ni pasarela de pagos. La integración Tally → Sheets y el flujo completo requieren prueba independiente.
-## Formularios publicados
-- Negocios: https://tally.so/r/9NdNkG
-- Estudiantes: https://tally.so/r/kbYbo6
-- Confirmación: https://tally.so/r/vXNXZA
-- Seguimiento: https://tally.so/r/zEKjyk
-- Entrevista: https://tally.so/r/0VEdB9
+HTML/CSS/JavaScript propio (index.html) + Cloudflare Worker (worker.js) + Durable Object SQLite-backed KV (MicroStore). Sin Tally en la interfaz ni dependencias frontend. Los formularios históricos Tally permanecen independientes y no se migran ni eliminan. El equipo coordina manualmente las coincidencias.
 ## Despliegue
-En Settings → Pages → Build and deployment, seleccionar Deploy from a branch, main y /(root), y guardar. La URL esperada es https://alessandrorr1007-debug.github.io/MicroEmpleo/; comprobar el despliegue antes de usarla.
-## Alcance y validación
-Piloto académico. Meta de confirmación: 48 horas, no garantizada. Tarifa experimental S/10 por turno cubierto; primer turno sin tarifa de intermediación. Sin tracción comercial demostrada. El ejemplo de turno de la portada es ilustrativo. Los datos personales se gestionan fuera del repositorio.
+Cloudflare Worker existente: https://microempleo.alessandrorr1007.workers.dev/
+Build: `mkdir -p dist && cp index.html dist/`
+Deploy recomendado: `npx wrangler deploy` (wrangler.jsonc define assets, binding, worker y migración SQLite v1). El comando anterior con --assets ./dist --name microempleo puede funcionar, pero usar la configuración del repositorio evita ambigüedades.
+En Cloudflare > Workers & Pages > microempleo > Settings > Variables and Secrets, crear secreto ADMIN_TOKEN con una clave aleatoria de 32 caracteres como mínimo, no publicarla ni guardarla en GitHub. Aplicar y verificar despliegue. Por seguridad, no se aceptan nuevos registros hasta configurar esta clave. La ruta /api/health muestra versión, almacenamiento y si acepta registros, sin exponer datos.
+## Operación
+Negocios registran actividad, zona, fecha/hora, duración y remuneración. Estudiantes registran actividad y disponibilidad. Se entrega un código privado aleatorio; se conserva solo su hash. Mi turno permite seguimiento, cancelación de registro pendiente, confirmación individual, evaluación tras completar y eliminación de registros no activos. El equipo accede desde Panel de gestión mediante ADMIN_TOKEN y coordina manualmente una asignación. Dos confirmaciones son necesarias; completar requiere que el turno termine. No hay pagos, vacantes ficticias ni notificaciones automáticas. Una inscripción admite una asignación; para otra se crea un registro nuevo. Capacidad piloto: 500 registros.
+## Seguridad y límites
+Validación servidor, código aleatorio de 128 bits, autenticación administrativa por secreto (no en el frontend), comparación de hash, límites por IP, transacciones de almacenamiento, CSP, respuestas API sin caché, sin datos en el repositorio, sin credenciales en URL. No hay recuperación automática de códigos, identidad verificada, pago, geolocalización, ni calendario de múltiples turnos. Requiere auditoría, política de retención y canal de privacidad antes de uso comercial. Los datos anteriores en Tally/Sheets no se sincronizan con la nueva base.
 ## Pruebas
-Comprobaciones estáticas iniciales: cinco enlaces Tally, anclas internas, IDs únicos, viewport, idioma español, media queries, ausencia de credenciales en el HTML y aviso de ejemplo ilustrativo. La publicación, pruebas de navegador y envíos reales quedan sujetos a verificación.
-
-
-## Versión 2 — portal interactivo
-- Accesos a los cinco formularios Tally mediante iframe cargado a demanda; cada operación conserva una alternativa de enlace directo sin JavaScript.
-- Navegación por operación, instrucciones, indicador de selección, cierre y confirmación antes de descartar datos no enviados.
-- Calculadora de presupuesto en soles: horas × remuneración por hora × trabajadores, más tarifa de S/10 por turno cubierto; oferta inicial aplicada a un solo turno cuando se selecciona.
-- El portal no guarda datos personales, no genera vacantes ficticias y no consulta el estado de solicitudes. Los envíos se confirman en Tally, no mediante mensajes simulados.
-- El cálculo es orientativo y no sustituye la revisión de las obligaciones laborales.
-
-### Despliegue actual: Cloudflare Workers
-- URL proporcionada por el equipo: https://microempleo.alessandrorr1007.workers.dev/
-- Rama: main. Build: `mkdir -p dist && cp index.html dist/`
-- Deploy: `npx wrangler deploy --assets ./dist --name microempleo`
-- Configuración de compatibilidad en wrangler.jsonc. Se conserva la estructura estática para que el build existente siga funcionando.
-
-### Verificación técnica de esta versión
-- 20 comprobaciones estáticas y de lógica aprobadas antes del commit 1130494eb3382e185df20c9fadd23cea6ad7aa3e.
-- 13 comprobaciones de interacción con DOM simulado aprobadas después de recuperar el HTML guardado: selección de las cinco rutas, enlace directo, cancelación del cambio, cierre, retorno de foco, cálculo y entrada inválida.
-- Cinco formularios publicados comprobados mediante Tally; al momento de la revisión no tenían respuestas registradas.
-- Pendientes: confirmar build de Cloudflare, abrir la URL pública en navegador, comprobar vista móvil y carga de iframes, realizar un envío controlado autorizado y comprobar la recepción en Tally/Sheets. Las pruebas simuladas no equivalen a validación comercial ni a una prueba end-to-end.
+Pruebas de dominio con almacenamiento simulado: registro de ambos perfiles, acceso con código, autorización, asignación, confirmación doble, finalización, feedback y eliminación, casos inválidos. No equivalen a prueba del runtime de Cloudflare ni a validación con usuarios reales. Comprobar deploy, GET /api/health, registros controlados y flujo completo con el equipo.
