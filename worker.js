@@ -22,7 +22,7 @@ async function operate(s,action,b,admin,now,random,hash){
  const assertAdmin=()=>{if(!admin)fault(401,"Acceso administrativo no autorizado.")};
  async function byCode(code){if(typeof code!=="string"||!/^[a-f0-9]{32}$/i.test(code.trim()))fault(400,"Ingresa tu código privado de 32 caracteres.");const key=await hash(code.trim().toLowerCase());const id=await s.get("t:"+key);const r=id&&await read(id);if(!r)fault(404,"No encontramos ese código.");return r}
  async function view(r){const a=r.assignment?await getAssignment(r.assignment):null;return {id:r.id,role:r.role,status:r.status,created:r.created,activity:r.activity,district:r.district,turn:a?{id:a.id,activity:a.activity,district:a.district,date:a.date,time:a.time,hours:a.hours,pay:a.pay,confirmedByYou:!!a.confirmed[r.role],bothConfirmed:!!(a.confirmed.negocio&&a.confirmed.estudiante)}:null,feedback:!!r.feedback}}
- if(action==="health"){await s.get("count");return {ok:true,version:"4.0.0",storage:"ready"}}
+ if(action==="health"){await s.get("count");return {ok:true,version:"4.1.0",storage:"ready"}}
  if(action==="register"){
  const p=validate(b,now);const count=await s.get("count")||0;if(count>=500)fault(503,"El piloto alcanzó su capacidad. Inténtalo más adelante.");
  const code=random(),id=random(),tokenHash=await hash(code);
