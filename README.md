@@ -15,3 +15,6 @@ PBKDF2 SHA-256 con sal aleatoria, sesiones por hash y cookies HttpOnly Secure Sa
 
 ## Verificación
 26/26 comprobaciones de dominio simulado y sintaxis aprobadas. Pendiente despliegue y prueba real de navegador.
+
+## UI/UX 4.4
+Rediseño integral de la interfaz con un único sistema visual, buscador en portada, navegación de cuenta privada, catálogo en cuadrícula o lista, estados de carga y reintento, acceso y registro visual por perfil, y área privada con navegación lateral. Sin cambios en API, base de datos ni comandos de Cloudflare. Ejemplo de portada identificado como ilustración, no una oferta real. Validaciones de sintaxis, referencias HTML y rutas de frontend realizadas; pendiente prueba en navegador de producción.
