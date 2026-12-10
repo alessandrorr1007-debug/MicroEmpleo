@@ -1,3 +1,4 @@
+import { marketRequest } from "./market.js";
 function fault(status,message){throw Object.assign(new Error(message),{status})}
 function clean(v,min,max,label){if(typeof v!=="string"||v.trim().length<min||v.trim().length>max)fault(400,"Revisa "+label+".");return v.trim()}
 function dateLocal(now){return new Date(now-5*3600000).toISOString().slice(0,10)}
@@ -21,7 +22,7 @@ async function operate(s,action,b,admin,now,random,hash){
  const assertAdmin=()=>{if(!admin)fault(401,"Acceso administrativo no autorizado.")};
  async function byCode(code){if(typeof code!=="string"||!/^[a-f0-9]{32}$/i.test(code.trim()))fault(400,"Ingresa tu código privado de 32 caracteres.");const key=await hash(code.trim().toLowerCase());const id=await s.get("t:"+key);const r=id&&await read(id);if(!r)fault(404,"No encontramos ese código.");return r}
  async function view(r){const a=r.assignment?await getAssignment(r.assignment):null;return {id:r.id,role:r.role,status:r.status,created:r.created,activity:r.activity,district:r.district,turn:a?{id:a.id,activity:a.activity,district:a.district,date:a.date,time:a.time,hours:a.hours,pay:a.pay,confirmedByYou:!!a.confirmed[r.role],bothConfirmed:!!(a.confirmed.negocio&&a.confirmed.estudiante)}:null,feedback:!!r.feedback}}
- if(action==="health"){await s.get("count");return {ok:true,version:"3.0.0",storage:"ready"}}
+ if(action==="health"){await s.get("count");return {ok:true,version:"4.0.0",storage:"ready"}}
  if(action==="register"){
  const p=validate(b,now);const count=await s.get("count")||0;if(count>=500)fault(503,"El piloto alcanzó su capacidad. Inténtalo más adelante.");
  const code=random(),id=random(),tokenHash=await hash(code);
@@ -74,11 +75,11 @@ async function authorized(request,env){if(typeof env.ADMIN_TOKEN!=="string"||env
 async function parse(request){if(!(request.headers.get("Content-Type")||"").startsWith("application/json"))fault(415,"Se requiere JSON.");const reader=request.body?.getReader();if(!reader)fault(400,"Faltan datos.");let size=0,chunks=[];while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>12000){await reader.cancel();fault(413,"Datos demasiado extensos.")}chunks.push(part.value)}const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length}let data;try{data=JSON.parse(new TextDecoder().decode(bytes))}catch{fault(400,"JSON inválido.")}if(!data||typeof data!=="object"||Array.isArray(data))fault(400,"Datos inválidos.");return data}
 export class MicroStore {
  constructor(ctx,env){this.storage=ctx.storage;this.env=env}
- async fetch(request){try{const action=new URL(request.url).pathname.slice(5);const ready=typeof this.env.ADMIN_TOKEN==="string"&&this.env.ADMIN_TOKEN.length>=32;
+ async fetch(request){try{const action=new URL(request.url).pathname.slice(5);if(action.startsWith("market/"))return marketRequest(this.storage,request,this.env,parse,json);const ready=typeof this.env.ADMIN_TOKEN==="string"&&this.env.ADMIN_TOKEN.length>=32;
  if(action==="health"){if(request.method!=="GET")fault(405,"Método no permitido.");const result=await operate(this.storage,action,{},false,Date.now(),random,hash);return json({...result,accepting:ready})}
  if(request.method!=="POST")fault(405,"Método no permitido.");
  const admin=await authorized(request,this.env);if(action.startsWith("admin/")&&!admin)fault(401,"Acceso administrativo no autorizado.");
- if(action==="register"&&!ready)fault(503,"El registro se habilitará cuando el equipo configure el acceso operativo.");
+ if(action==="register")fault(410,"Crea una cuenta en la nueva plataforma.");
  const b=await parse(request),now=Date.now(),ip=request.headers.get("CF-Connecting-IP")||"unknown";const rateKey="limit:"+await hash(ip);
  await this.storage.transaction(async t=>{const old=await t.get(rateKey),v=old&&now-old.start<3600000?old:{start:now,n:0};if(v.n>=(admin?300:60))fault(429,"Demasiados intentos. Intenta más tarde.");v.n++;await t.put(rateKey,v);const last=await t.get("rate-clean")||0;if(now-last>86400000){const entries=await t.list({prefix:"limit:",limit:1000});for(const [key,value] of entries)if(now-value.start>86400000)await t.delete(key);await t.put("rate-clean",now)}});
  const result=await this.storage.transaction(t=>operate(t,action,b,admin,now,random,hash));return json(result,action==="register"?201:200)
